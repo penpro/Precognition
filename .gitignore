@@ -1,0 +1,8 @@
+.venv/
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+report.html
+label.html
+labels-*.json
