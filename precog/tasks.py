@@ -173,3 +173,68 @@ def write(path=None) -> int:
 def load(path=None) -> list[Task]:
     path = path or config.TASKS
     return [Task(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def load_all() -> list[Task]:
+    """Every task file in tasks/ (the frozen base set plus extension sets). For lookups by id only;
+    `run` always names one file, so extension sets never leak into the base experiment."""
+    out = []
+    for p in sorted(config.TASKS.parent.glob("*.jsonl")):
+        out += load(p)
+    return out
+
+
+SPATIAL_EXT = config.TASKS.parent / "spatial_ext.jsonl"
+
+
+def build_spatial_ext(n: int = 60, seed: int = 20261112) -> list[Task]:
+    """Extension set for the spatial lead (early findings, 2026-11-12): n new object pairs,
+    15 per relation, none repeating an (a, rel, b) triple from the base set."""
+    rng = random.Random(seed)
+    taken = {(r.obj, r.rel, r.obj2) for t in build() for r in t.requirements if r.kind == "spatial"}
+    out = []
+    for k in range(n):
+        rel = RELS[k % len(RELS)]
+        while True:
+            a, b = rng.sample(OBJECTS, 2)
+            if (a, rel, b) not in taken:
+                taken.add((a, rel, b))
+                break
+        out.append(Task(id=f"spatial_ext-{k:02d}", category="spatial", split="dev" if (k // 4) % 2 == 0 else "test",  # blocks of four keep every relation in both splits
+                        prompt=f"a photo of {_an(a)} {rel} {_an(b)}",
+                        requirements=[_presence(0, a), _presence(1, b),
+                                      Requirement(id="r2", kind="spatial", obj=a, rel=rel, obj2=b,
+                                                  text=f"The {a} is {rel} the {b}.")]))
+    return out
+
+
+SET2 = config.TASKS.parent / "set2.jsonl"
+
+
+def build_set2(seed: int = 20261113) -> list[Task]:
+    """Fresh prompts for the prospective test of selectors frozen on the base set. Same templates and
+    category mix as the base set's templated part, a different random draw, and no prompt in common."""
+    seen = {t.prompt for t in build()} | {t.prompt for t in build_spatial_ext()}
+    rng = random.Random(seed)
+    out, per_cat = [], {}
+    for cat, prompt, reqs in _templated(rng) + _templated(rng):
+        k = per_cat.get(cat, 0)
+        quota = {"single": 10, "two_objects": 20, "counting": 20, "color": 10, "binding": 20, "spatial": 20}[cat]
+        if prompt in seen or k >= quota:
+            continue
+        seen.add(prompt)
+        per_cat[cat] = k + 1
+        out.append(Task(id=f"s2-{cat}-{k:02d}", category=cat, split="test", prompt=prompt, requirements=reqs))
+    return out
+
+
+def write_set2() -> int:
+    ts = build_set2()
+    SET2.write_text("\n".join(t.model_dump_json(exclude_none=True) for t in ts) + "\n", encoding="utf-8")
+    return len(ts)
+
+
+def write_spatial_ext() -> int:
+    ts = build_spatial_ext()
+    SPATIAL_EXT.write_text("\n".join(t.model_dump_json(exclude_none=True) for t in ts) + "\n", encoding="utf-8")
+    return len(ts)

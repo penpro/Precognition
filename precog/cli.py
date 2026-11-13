@@ -64,14 +64,19 @@ def cmd_selfcheck(a):
 
 def cmd_tasks(a):
     from . import tasks
-    print(f"wrote {tasks.write()} tasks to {config.TASKS}")
+    if a.set2:
+        print(f"wrote {tasks.write_set2()} tasks to {tasks.SET2}")
+    elif a.spatial_ext:
+        print(f"wrote {tasks.write_spatial_ext()} tasks to {tasks.SPATIAL_EXT}")
+    else:
+        print(f"wrote {tasks.write()} tasks to {config.TASKS}")
 
 
 def cmd_run(a):
     from . import tasks
     from .adapters import get_adapter
     store, ad = Store(config.DATA), get_adapter(a.model)
-    todo = [t for t in tasks.load() if a.split in ("all", t.split)]
+    todo = [t for t in tasks.load(Path(a.tasks) if a.tasks else None) if a.split in ("all", t.split)]
     if a.category:
         todo = [t for t in todo if t.category == a.category]
     if a.limit:
@@ -83,7 +88,7 @@ def cmd_run(a):
                     for l in Path(a.prompts).read_text(encoding="utf-8").splitlines() if l.strip()}
         todo = [t for t in todo if t.id in override]
     ad.load()
-    cap = CaptureSpec() if a.capture else None
+    cap = (CaptureSpec(steps=_seeds(a.capture_steps)) if a.capture_steps else CaptureSpec()) if a.capture else None
     done = skipped = 0
     t0 = time.time()
     for t in todo:
@@ -194,10 +199,102 @@ def cmd_previews(a):
     print(f"done: {n} previews generated")
 
 
+def cmd_timing(a):
+    """Measured phase costs on this machine (review 2026-11-12: the report's costs were estimates).
+    Times a full generation, a generation stopped after step index k (with and without attention
+    capture), and one preview decode. Medians over --reps runs after a warm-up."""
+    import statistics
+    import torch
+    from .adapters import get_adapter
+    from .capture import AttnCapture
+    ad = get_adapter("sdxl")
+    ad.load()
+    pipe = ad.pipe
+    prompt = "a photo of a red bicycle and a blue car"
+
+    def run(stop_at=None, capture=False, seed=0):
+        pe, npe, ppe, nppe = pipe.encode_prompt(prompt=prompt, device="cuda", do_classifier_free_guidance=True)
+        g = torch.Generator("cpu").manual_seed(seed)
+        lat = torch.randn((1, 4, 128, 128), generator=g, dtype=torch.float32).to("cuda", dtype=pipe.unet.dtype)
+        cap = AttnCapture(pipe.unet, CaptureSpec(steps=list(range(0, (stop_at or 0) + 1)) if stop_at is not None else [0, 3, 6])) if capture else None
+        if cap:
+            cap.wrap_scheduler(pipe.scheduler)
+
+        def cb(p, i, t, kw):
+            if cap:
+                cap.on_step_end(p, i, t, kw)
+            if stop_at is not None and i >= stop_at:
+                p._interrupt = True
+            return kw
+
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        try:
+            out = pipe(prompt_embeds=pe, negative_prompt_embeds=npe, pooled_prompt_embeds=ppe,
+                       negative_pooled_prompt_embeds=nppe, latents=lat, num_inference_steps=30, guidance_scale=5.0,
+                       callback_on_step_end=cb, output_type="latent" if stop_at is not None else "pil")
+        finally:
+            if cap:
+                cap.detach()
+        torch.cuda.synchronize()
+        return time.perf_counter() - t0, out
+
+    def decode(lat):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        vae = pipe.vae
+        vae.to(torch.float32)
+        with torch.no_grad():
+            img = vae.decode(lat.float() / vae.config.scaling_factor).sample
+        _ = img.clamp(-1, 1).cpu()
+        vae.to(torch.float16)
+        torch.cuda.synchronize()
+        return time.perf_counter() - t0
+
+    med = lambda f: round(statistics.median(f() for _ in range(a.reps)), 3)
+    run()
+    res = {"gpu": torch.cuda.get_device_name(0), "reps": a.reps, "full_s": med(lambda: run()[0]),
+           "full_capture_s": med(lambda: run(capture=True)[0]), "partial_s": {}, "partial_capture_s": {}}
+    lat = None
+    for k in _seeds(a.steps):
+        res["partial_s"][str(k)] = med(lambda: run(stop_at=k)[0])
+        res["partial_capture_s"][str(k)] = med(lambda: run(stop_at=k, capture=True)[0])
+        lat = run(stop_at=k)[1].images
+    res["decode_s"] = med(lambda: decode(lat))
+    text = json.dumps(res, indent=1)
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(text, encoding="utf-8")
+    print(text)
+
+
+def cmd_freeze(a):
+    from . import prospective
+    print(json.dumps(prospective.freeze(Store(config.DATA), Path(a.out)), indent=1))
+
+
+def cmd_prospective(a):
+    from . import prospective
+    costs = json.loads(Path(a.costs).read_text(encoding="utf-8")) if a.costs else None
+    if costs and a.judge_s:
+        costs["judge_s"] = a.judge_s
+    res = prospective.evaluate(Store(config.DATA), Path(a.frozen), a.prefix, a.arm, _seeds(a.seeds), costs)
+    text = json.dumps(res, indent=1)
+    if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(text, encoding="utf-8")
+    print(text)
+
+
 def cmd_analyze(a):
     from . import analysis
     store = Store(config.DATA)
-    res = analysis.x1(store) if a.what == "x1" else analysis.stage2(store, tuple(a.arms.split(",")))
+    if a.what == "x1":
+        res = analysis.x1(store)
+    elif a.what == "spatial":
+        res = analysis.spatial_by_step(store, tuple(a.arms.split(",")), _seeds(a.seeds))
+    else:
+        res = analysis.stage2(store, tuple(a.arms.split(",")))
     text = json.dumps(res, indent=1)
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
@@ -210,8 +307,10 @@ def cmd_eval(a):
     from . import tasks
     from .evaluate import MockEvaluator, RealEvaluator
     store = Store(config.DATA)
+    if a.evaluator == "mock" and store.q("SELECT 1 FROM generations WHERE model_hash != 'mock-0' LIMIT 1"):
+        sys.exit("refusing to write mock verdicts into a database that holds real generations (set PRECOG_DATA to a scratch folder)")
     ev = MockEvaluator() if a.evaluator == "mock" else RealEvaluator(use_vlm=not a.no_vlm)
-    tmap = {t.id: t for t in tasks.load()}
+    tmap = {t.id: t for t in tasks.load_all()}
     rows = store.q("SELECT DISTINCT image_sha, task_id FROM generations WHERE task_id IS NOT NULL")
     try:  # early-preview images are scored against the same checklist as their final image
         rows += store.q("SELECT DISTINCT p.image_sha, g.task_id FROM previews p JOIN generations g ON g.id=p.gen_id"
@@ -220,7 +319,7 @@ def cmd_eval(a):
         pass
     have = {(r["image_sha"], r["task_id"]) for r in
             store.q("SELECT DISTINCT image_sha, task_id FROM evaluations WHERE evaluator=?", (ev.name,))}
-    n = 0
+    n, t_eval = 0, time.time()
     for r in rows:
         if (r["image_sha"], r["task_id"]) in have or r["task_id"] not in tmap:
             continue
@@ -229,7 +328,7 @@ def cmd_eval(a):
         n += 1
         if n % 25 == 0:
             print(f"{n} images evaluated", flush=True)
-    print(f"evaluated {n} images with {ev.name}")
+    print(f"evaluated {n} images with {ev.name} in {time.time() - t_eval:.0f}s")
 
 
 def cmd_report(a):
@@ -268,16 +367,24 @@ def main(argv=None):
     s.add_argument("--seed", type=int, default=0); s.add_argument("--steps", type=int, default=30)
     s.add_argument("--guidance", type=float, default=5.0); s.add_argument("--capture", action="store_true")
     s = add("selfcheck", cmd_selfcheck); s.add_argument("--model", default="sdxl"); s.add_argument("--steps", type=int, default=30)
-    add("tasks", cmd_tasks)
+    s = add("tasks", cmd_tasks); s.add_argument("--spatial-ext", action="store_true"); s.add_argument("--set2", action="store_true")
+    s = add("timing", cmd_timing); s.add_argument("--steps", default="3,6"); s.add_argument("--reps", type=int, default=5); s.add_argument("--out")
+    s = add("freeze", cmd_freeze); s.add_argument("--out", required=True)
+    s = add("prospective", cmd_prospective); s.add_argument("--frozen", required=True); s.add_argument("--prefix", required=True)
+    s.add_argument("--arm", default="A"); s.add_argument("--seeds", default="0-7"); s.add_argument("--costs"); s.add_argument("--judge-s", type=float)
+    s.add_argument("--out")
     s = add("run", cmd_run); s.add_argument("--model", default="sdxl"); s.add_argument("--arm", default="A")
     s.add_argument("--split", default="all", choices=["dev", "test", "all"]); s.add_argument("--seeds", default="0-3")
     s.add_argument("--category"); s.add_argument("--limit", type=int); s.add_argument("--steps", type=int, default=30)
     s.add_argument("--guidance", type=float, default=5.0); s.add_argument("--capture", action="store_true")
     s.add_argument("--prompts", help="jsonl of {task_id, prompt} overriding the task prompt")
+    s.add_argument("--tasks", help="task file to run (default: the frozen base set)")
+    s.add_argument("--capture-steps", help="e.g. 0-3,6 (default 0,3,6)")
     s = add("rewrite", cmd_rewrite); s.add_argument("--out", required=True)
     s = add("x1", cmd_x1); s.add_argument("--seeds", default="0-1"); s.add_argument("--limit", type=int)
     s = add("previews", cmd_previews); s.add_argument("--arms", default="A,B"); s.add_argument("--steps", default="3,6")
-    s = add("analyze", cmd_analyze); s.add_argument("what", choices=["stage2", "x1"]); s.add_argument("--arms", default="A,B")
+    s = add("analyze", cmd_analyze); s.add_argument("what", choices=["stage2", "x1", "spatial"]); s.add_argument("--arms", default="A,B")
+    s.add_argument("--seeds", default="0-7")
     s.add_argument("--out")
     s = add("eval", cmd_eval); s.add_argument("--evaluator", default="real", choices=["real", "mock"])
     s.add_argument("--no-vlm", action="store_true")

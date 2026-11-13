@@ -84,7 +84,7 @@ def test_eval_report_labels_agreement(store, tmp_path, monkeypatch):
             from PIL import Image
             store.add_verdicts(r.image_sha, t.id, ev.name, ev.evaluate(Image.open(store.image_path(r.image_sha)), r.image_sha, t))
     out = tmp_path / "report.html"
-    assert report.gallery(store, out) == 24
+    assert report.gallery(store, out, evaluator="mock") == 24
     assert "mean fraction" in out.read_text(encoding="utf-8")
     sheet = tmp_path / "label.html"
     assert report.label_sheet(store, sheet, n=10) == 10
@@ -94,7 +94,7 @@ def test_eval_report_labels_agreement(store, tmp_path, monkeypatch):
     lf = tmp_path / "labels.json"
     lf.write_text(json.dumps({"sheet": "t", "labels": labels}))
     assert report.import_labels(store, lf) == len(labels)
-    ag = report.agreement(store)
+    ag = report.agreement(store, evaluator="mock")
     assert ag["by_kind"] and all(s["agreement"] == 1.0 for s in ag["by_kind"].values())
 
 
@@ -199,3 +199,32 @@ def test_artifact_writes_are_atomic(store, monkeypatch):
     sha = store.put_image(Image.new("RGB", (8, 8), "red"))
     assert Image.open(store.image_path(sha)).size == (8, 8)
     assert not [p for p in store.art.rglob("*") if p.suffix == ".png" and p.stem != sha]
+
+
+def test_seed_selection_cannot_beat_random_without_seed_information():
+    """Review 2026-11-12: a predictor identical across seeds of a prompt showed a spurious -0.07 'gain'."""
+    from precog import analysis
+    rng = np.random.default_rng(0)
+    rows, allp = [], {"const": {}, "oracle": {}}
+    gid = 0
+    for task in range(30):
+        base = 0.3 + 1e-12 * rng.random()  # float noise must not break ties
+        for seed in range(8):
+            y = int(rng.random() < 0.5)
+            rows.append({"gen_id": gid, "task": f"t{task}", "arm": "A", "req": "r0", "y": y})
+            allp["const"][(gid, "r0")] = base + 1e-13 * rng.random()
+            allp["oracle"][(gid, "r0")] = float(y)
+            gid += 1
+    out = analysis.seed_selection(rows, allp)
+    assert out["const"]["all"]["chosen"] == out["const"]["all"]["random"]
+    assert out["oracle"]["all"]["chosen"] == out["oracle"]["all"]["oracle"]
+    assert out["const"]["all"]["cells"] == 30 and out["const"]["varying"]["cells"] <= 30
+
+
+def test_attention_features_respect_decision_time():
+    from precog import analysis
+    block = 2 * analysis.N_MAP + 4
+    Xa = np.arange(2 * (3 * block + 2), dtype=float).reshape(2, -1)
+    upto3 = analysis._attn_upto(Xa, [0, 3, 6], 3)
+    assert upto3.shape[1] == 2 * block + 2
+    assert not np.isin(Xa[:, 2 * block:3 * block], upto3[:, :-2]).any()  # nothing from step 6 leaks in

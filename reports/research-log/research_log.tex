@@ -1,0 +1,560 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{fig/}}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{rule}{HTML}{C3C2B7}
+\definecolor{boxbg}{HTML}{F4F3EF}
+\captionsetup{font=small,labelfont=bf,textfont={color=ink2}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\newcommand{\finding}[1]{\par\medskip\noindent\colorbox{boxbg}{\parbox{\dimexpr\linewidth-2\fboxsep}{\textbf{Finding.} #1}}\par\medskip}
+
+\newcommand{\entry}[2]{\clearpage\noindent{\color{ink2}\small\textsc{Entry #1}}\par\vspace{-2mm}
+\noindent{\LARGE\bfseries #2}\par\vspace{1mm}{\color{rule}\hrule}\medskip}
+
+\title{\vspace{-10mm}\textbf{Precognition: Research Log}}
+\author{}
+\date{Last updated 12 November 2026, 21:30 \quad$\cdot$\quad image evaluator not yet validated
+against human labels}
+
+\begin{document}
+\maketitle
+\vspace{-12mm}
+
+\section*{Where things stand}
+
+The project has two lines of work. The first asks whether an image generator's internals predict
+how an image will turn out. The second, started on 12 November, asks whether two small language
+models can improve and restore each other.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+\textbf{Question} & \textbf{Current answer} & \textbf{Entry} \\
+\midrule
+Does a one-shot LLM prompt rewrite help? & No measurable benefit. & 1 \\
+Do internals predict objects, colours, counts? & Less well than a decoded early preview.
+  Replicated on 100 unseen prompts. & 1, 3 \\
+Do internals predict spatial layout? & Yes, from the first iteration, while the preview is at
+  chance until iteration 7. Replicated twice, but only as one simple hand-built feature; the
+  fitted model did not transfer. & 1, 2, 3 \\
+Does early screening beat finishing more seeds? & No, in every test so far. & 1, 3 \\
+Which text-encoder blocks matter? & One survives correction. Re-seed still running. & 1 \\
+Can one small language model teach another? & First half of the first exchange: the stronger
+  model gained about 3 points from the weaker model's checked work. Not yet tested for
+  significance. & 4 \\
+Can one model restore a damaged partner? & Not run yet; queued behind the teaching loop. & 4 \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textbf{Entry} & \textbf{Date} & \textbf{Contents} \\
+\midrule
+1 & to 12 Nov & Early findings on SDXL, revision 2 after independent review \\
+2 & 12 Nov & Spatial follow-up: 60 new prompts, attention at iterations 1 to 4 and 7 \\
+3 & 12 Nov & Prospective test: frozen selectors on 100 unseen prompts \\
+4 & 12 Nov & New direction: two-model mutual improvement and restoration (run in progress) \\
+5 & 12 Nov & Open items \\
+\bottomrule
+\end{tabularx}
+
+\entry{1}{Early findings on SDXL}
+
+\section*{Summary}
+
+The project asks whether looking inside an image generator (its text encoder and its early
+cross-attention) lets us predict, cheaply, whether a prompt will produce what was asked for. We
+built the measurement harness on SDXL, ran 2,160 controlled generations plus 3,560 ablation
+images, and tested the idea directly. An independent re-analysis of the raw data then checked
+this report; section~\ref{sec:review} lists what it changed.
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{One-shot prompt rewriting showed no benefit.} Rewriting prompts with a local language
+      model changed the score by $-0.02$ (95\% interval $-0.05$ to $+0.01$).
+\item \textbf{Trying more seeds is a strong baseline.} Across all 238 prompt-and-arm cells, a random
+      seed scores 0.72 and the best of eight scores 0.94.
+\item \textbf{A decoded early preview is the best early predictor for objects, colours and counts.}
+      At iteration 7 of 30 it reaches AUROC 0.85 for ``is the object there'', 0.84 for colour and
+      0.73 for count. The attention features we tested reach 0.72, 0.72 and 0.54, and adding them
+      to the preview does not help.
+\item \textbf{Spatial layout is the exception, and the lead is stronger than first reported.}
+      At iteration 4, attention beats the preview by 0.13 (interval 0.02 to 0.23). At iteration 7,
+      adding internals to the preview improves it by 0.10 (0.03 to 0.17). Still only 20 prompts.
+\item \textbf{No early-screening policy beats simply finishing more seeds.} Screening eight seeds by
+      preview scores 0.80 at about 3.6 generations of compute; finishing three and keeping the best
+      scores 0.86 at 3.2 (difference $-0.06$, interval $-0.09$ to $-0.03$).
+\end{enumerate}
+
+\textbf{What this means for direction.} With the features and models tested, the general
+white-box idea did not pay for objects, colours or counts. That is a statement about what was
+tried, not a ceiling. The spatial lead was real enough to chase; entries 2 and 3 report the
+follow-up runs.
+
+\textbf{The caveat that governs everything below.} All scores come from an automatic evaluator
+(an object detector plus a vision-language model) that has not been checked against human
+judgement. The 200-image labelling sheet is ready and not yet done. The same model family also
+wrote the rewrites and judges colour, which could bias that comparison.
+
+\section{What was run}
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Model & SDXL base 1.0, 1024\,px, 30 iterations, 4.4\,s per image on the RTX 4090 \\
+Tasks & 120 prompts in 7 categories, each with a checklist of machine-checkable requirements
+        (object present, exact count, colour on the right object, left/right/above/below) \\
+Arm A & Raw prompt. 120 tasks $\times$ 8 seeds (plus 2 seeds held for human labelling) \\
+Arm B & Each prompt rewritten once by a local 7B language model, no feedback. 120 $\times$ 8 seeds \\
+Captured & For every image: text-encoder output, cross-attention maps and the model's predicted
+           clean image at iterations 1, 4 and 7 \\
+Previews & 3,840 early predictions decoded to images and scored against the same checklists \\
+Ablations & Each attention and MLP block of both text encoders switched off in turn
+            (88 blocks, 20 tasks $\times$ 2 seeds, 3,560 images) \\
+\bottomrule
+\end{tabularx}
+
+Reproducibility checks passed first: the same request twice gives a pixel-identical image, and
+turning capture on does not change the image. The primary score, fixed in the plan before any data,
+is the \emph{fraction of checklist requirements met}.
+
+\section{Finding 1: one-shot rewriting does not help; more seeds do}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{ab.png}
+\caption{Left: fraction of checklist requirements met, raw prompt against one-shot LLM rewrite,
+120 tasks $\times$ 8 seeds. Right: the paired difference per category with a 95\% bootstrap
+interval over tasks. These intervals are not corrected for looking at seven categories.}
+\end{figure}
+
+The rewriting model was told to make each prompt more likely to produce exactly what was asked and
+not to add objects. It added detail anyway (a ``photo of a couch'' became a red leather couch in a
+living room with a coffee table and a plant).
+
+\finding{A one-shot rewrite by a local 7B model is not better than the raw prompt
+($-0.018$, interval $-0.048$ to $+0.012$). The two-object category shows the largest drop
+($-0.08$), but no single category survives correction for seven comparisons, so the data show no
+overall benefit and no established harm. The independent analysis, using the stricter ``every
+requirement passes'' score, agrees: 53.9\% against 51.8\%, difference $-2.1$ points
+($-6.7$ to $+2.4$).}
+
+A single one-shot strategy does not bound what wording can do; the feedback-loop arm is untested.
+SDXL's weak spots are counting (0.34) and, less so, colour binding and spatial relations
+(0.65 to 0.69).
+
+The spread across seeds of one prompt is large. Over all 238 cells a random seed scores 0.72 and
+the best of eight 0.94; in the 175 cells where the seeds disagree at all, 0.65 and 0.96. These are
+different interventions at different budgets (one rewrite against the best of eight tries), so
+the fair reading is that seed search is a strong baseline, not that wording matters some fixed
+factor less.
+
+\section{Finding 2: an early preview beats the internals, except for layout}
+
+For each requirement on each image: using only information available early, how well can we
+predict whether the finished image will pass? Predictors are trained on some tasks and tested on
+tasks they never saw. Every predictor uses only what exists by its stated iteration.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{auroc.png}
+\caption{Prediction quality on held-out tasks. 0.5 is a coin flip, 1.0 is perfect. Blue uses
+model internals; orange decodes the half-formed image and runs the ordinary evaluator on it;
+green uses both.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+\toprule
+Paired AUROC difference (95\% interval) & Present & Colour & Count & Spatial \\
+\midrule
+Attention minus preview, iteration 4 & $-0.01$ & $+0.01$ & $-0.04$ & $\mathbf{+0.13}$ \\
+ & {\small($-0.07$, $+0.05$)} & {\small($-0.06$, $+0.09$)} & {\small($-0.13$, $+0.06$)} & {\small($+0.02$, $+0.23$)} \\
+Attention minus preview, iteration 7 & $\mathbf{-0.14}$ & $\mathbf{-0.13}$ & $\mathbf{-0.19}$ & $+0.06$ \\
+ & {\small($-0.20$, $-0.08$)} & {\small($-0.20$, $-0.06$)} & {\small($-0.28$, $-0.09$)} & {\small($-0.02$, $+0.14$)} \\
+Preview + internals minus preview, iteration 7 & $-0.01$ & $-0.01$ & $+0.03$ & $\mathbf{+0.10}$ \\
+ & {\small($-0.04$, $+0.02$)} & {\small($-0.05$, $+0.04$)} & {\small($-0.01$, $+0.07$)} & {\small($+0.03$, $+0.17$)} \\
+\bottomrule
+\end{tabularx}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Before generation} (text and text-encoder features): 0.45 to 0.68. Weak, and the
+      encoder adds little to plain text features.
+\item \textbf{Very early (iteration 4)}: attention and the preview are about equally informative for
+      presence, colour and count (0.54 to 0.72).
+\item \textbf{By iteration 7}: the preview pulls clearly ahead for presence, colour and count, and
+      adding the internal features to it changes nothing measurable.
+\item \textbf{Spatial relations}: attention is ahead at iteration 4 and adds to the preview at
+      iteration 7. One hand-built attention feature with nothing fitted (does the attention for
+      object A sit on the requested side of object B?) already scores 0.76 at iteration 4.
+\end{itemize}
+
+\finding{For presence, colour and count, the tested internal features did not improve on the
+iteration-7 preview. For spatial relations they did. The independent analysis, with a stronger
+text baseline, finds attention adds a small pooled gain over text alone ($+0.03$, interval
+$+0.01$ to $+0.05$ in cross-validation; $-0.00$ to $+0.06$ on the held-out split).}
+
+This does not establish a ceiling on what internals can offer: a handful of logistic models on
+hand-built features is a narrow search of that space.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\linewidth]{previews.png}
+\caption{Early previews against final images, with the evaluator's verdict on each. Rows 1 and 2:
+the outcome is visible early. Row 3: the preview is scored slightly \emph{better} than the final image.
+Row 4: a detailed scene that the preview cannot resolve at all. In arm A, 44\% of images that
+finally pass every check fail at the iteration-7 preview, so an early failure is often recoverable.}
+\label{fig:prev}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{attnmaps.png}
+\caption{Cross-attention for the two object words in a spatial prompt. By iteration 7 the cake and
+the umbrella each have a clear location, and it is the wrong arrangement: the cake ends up below
+the umbrella, not to its right.}
+\label{fig:attn}
+\end{figure}
+
+\section{Finding 3: no screening policy beats finishing more seeds}
+
+A good predictor is only useful if acting on it beats spending the same compute the obvious way:
+finish a few seeds and keep the best.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{seeds.png}
+\caption{Quality against compute, all 238 cells. Blue: finish $k$ seeds and keep the best-scoring
+one. Orange and green: start 8 seeds, score each early (by decoded preview, or by attention with
+no decode), finish only the most promising.}
+\end{figure}
+
+\finding{Every screening policy sits below the plain best-of-$k$ curve. Preview screening at
+iteration 7 scores 0.80 at about 3.6 generations; complete best-of-3 scores 0.86 at 3.2
+(paired difference $-0.058$, interval $-0.086$ to $-0.032$). Attention screening at iteration 4 is
+cheaper (1.9 generations, no decode or judge) but scores 0.75, below best-of-2's 0.82 at 2.1.}
+
+Two limits on this comparison. First, costs are built from phase timings measured on the 4090
+(partial run to iteration 4: 0.55\,s; to iteration 7: 0.97\,s; preview decode 0.32\,s; full image
+4.43\,s), but no stop-and-resume policy was executed end to end, so they are an engineering
+estimate. Second, ``best of $k$'' picks its winner with the same imperfect evaluator that then
+reports the score, which inflates it; whether the gap survives human labels is untested.
+
+\section{Finding 4: switching off parts of the text encoder}
+
+This is the test shared between the two halves of the project: disable one block of the text
+encoder, regenerate, and see what changes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{x1_layers.png}
+\caption{How much the final image changes when one text-encoder block is replaced by its average
+output. The last layer of CLIP-L changes nothing, as it must: SDXL never reads that layer.
+That zero is a built-in check that the method works.}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{One block is clearly critical: the first attention layer of the large encoder.}
+      Removing it costs 0.43 of the checklist score, and it is the only one of 88 that survives
+      correction for 88 comparisons (adjusted $p=0.003$). The first attention layer of the small
+      encoder costs 0.20 but does not survive correction (adjusted $p=0.34$).
+\item \textbf{The earlier claim of small real mid-layer effects is withdrawn.} The baseline for the
+      count and spatial checks happened to score well above its usual rate on just two seeds, so
+      any perturbation looked like damage. Object-presence damage averages zero across blocks.
+      Four more seeds per block are being generated to settle this.
+\item \textbf{How much the picture changes is predictable from early signals} (rank correlation with
+      the final image change: text embedding 0.45, attention at iteration 7 0.65, predicted image
+      at iteration 7 0.99). Whether that says anything about \emph{task} damage cannot be judged yet:
+      with one robust effect among 88, the damage ranking is mostly noise.
+\end{itemize}
+
+\section{What this means for the direction of the project}
+\label{sec:direction}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.30\linewidth}X@{}}
+\toprule
+\textbf{Original expectation} & \textbf{What the evidence says so far} \\
+\midrule
+Model internals predict outcomes before generating & Truly pre-generation signals are weak.
+  Useful signal appears a few iterations in; for objects, colours and counts the decoded preview
+  then carries more of it than the attention features we built. \\
+An LLM can improve prompts by reasoning & A one-shot rewrite does not. A feedback loop is untested. \\
+A white-box optimizer will be more efficient than black-box search & Not supported for presence,
+  colour and counting with what was tried. Supported so far for layout, on a small sample. \\
+Prompt wording is the main lever & Seed search is a strong baseline that any method must beat. \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Follow-ups launched from this entry}
+
+The spatial follow-up is entry 2 and the prospective test is entry 3. The ablation re-seed (four
+more seeds for all 88 blocks) is still generating on the second machine.
+
+\subsection*{Recommended at the time}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Validate the evaluator.} Label the 200 images. Every conclusion here depends on it,
+      and an independent judge would also remove the shared-model concern for arm B.
+\item \textbf{Keep ``best of $k$ seeds at equal compute'' as the bar} for every future method.
+\item \textbf{Do not build the general LLM-reads-internals optimizer yet.} Nothing measured so far
+      justifies it outside layout.
+\item \textbf{If the spatial lead holds, build the narrow version}: an attention-based layout check
+      at iteration 4, which costs about an eighth of a generation and needs no decode or judge.
+\item \textbf{Run the feedback-loop arm} before closing the prompt-optimization question.
+\item \textbf{Counting}: rewriting did not fix it and attention did not predict it, though the
+      iteration-7 preview does (0.73). It remains SDXL's weakest skill and a candidate for the
+      weights track.
+\end{enumerate}
+
+\section{What the independent review changed}
+\label{sec:review}
+
+A separate analysis worked from a frozen copy of the raw database without reading this report,
+then reviewed it. Its findings were checked against the code and reproduced before being adopted.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.36\linewidth}X@{}}
+\toprule
+\textbf{Issue raised} & \textbf{Outcome} \\
+\midrule
+Embedding reduction was fitted on all rows, including held-out tasks & Correct. Now fitted inside
+  each training fold. Text-encoder results moved slightly. \\
+The ``iteration 4'' combined predictor used iteration-7 attention & Correct. Every predictor is now
+  restricted to its decision time. \\
+Step numbers were zero-based, understating preview cost & Correct. Costs now use measured partial
+  runs to iterations 4 and 7; this widens the gap against preview screening. \\
+Costs were estimates described as measured & Correct. Phase timings are now measured; the policy
+  itself is still a replay and is labelled so. \\
+Headline seed gain excluded cells where seeds agree & Correct. All 238 cells are now used
+  (0.72 to 0.94); the 175-cell figure is shown as a diagnostic. \\
+A text-only selector showed a spurious seed-ranking effect & Correct: a tie-breaking bug. Fixed and
+  covered by a regression test; text-only now equals random exactly. \\
+No multiplicity correction on categories or ablations & Correct. One ablation survives; no rewrite
+  category does. The mid-layer and two-object claims are withdrawn or softened. \\
+Text baseline had no lexical content & Correct. Object identity added; the spatial baseline is still
+  near chance. \\
+``Ceiling is zero'' and ``nothing predicted counting'' & Correct: overstated, and the second
+  contradicted this report's own table. Reworded. \\
+Spatial follow-up set had left/above in one split and right/below in the other & Correct. Splits
+  rebalanced before any outcome was seen. \\
+\bottomrule
+\end{tabularx}
+
+One correction ran the other way. The review's first pass reported that no ablation survives
+correction; that was on its stricter all-pass score. On the planned fraction score the large
+encoder's first attention layer does survive, which the review's own follow-up confirms.
+
+\entry{2}{Spatial follow-up}
+
+\textbf{Question.} Entry 1 found attention ahead of the preview for layout, on 20 prompts. Does
+that hold on fresh prompts, and how early does it appear?
+
+\textbf{Run.} 60 new two-object spatial prompts $\times$ 8 seeds (480 images) on the second
+machine (RTX 3090), with attention captured at iterations 1, 2, 3, 4 and 7. Predictors are tested
+on prompts they were not trained on. The pass rate was 30\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\linewidth]{spatial_steps.png}
+\caption{Predicting whether the finished image will have the requested layout. Bands are 95\%
+bootstrap intervals over prompts. The raw feature asks only whether the attention for object A
+sits on the requested side of the attention for object B.}
+\end{figure}
+
+\finding{The layout lead holds and is larger than in entry 1. Attention predicts the final layout
+from the first iteration (AUROC 0.72) and reaches 0.80 by iteration 7. The decoded preview is at
+chance (0.50 to 0.52) through iteration 4 and reaches only 0.65 at iteration 7. At iteration 4,
+attention beats the preview by 0.25 (interval 0.19 to 0.31).}
+
+The single raw feature does as well as the fitted model at every iteration (0.73 at iteration 1,
+0.83 at iteration 7). So the usable signal is simple: where the two objects' attention sits
+relative to each other.
+
+\textbf{Limits.} One machine, one evaluator, two-object prompts only. The detector decides what
+counts as a pass, and it has not been checked against human labels.
+
+\entry{3}{Prospective test on unseen prompts}
+
+\textbf{Question.} The independent review asked for a test with nothing left to tune: fit the
+selectors once, freeze them, and score them on prompts they have never seen.
+
+\textbf{Run.} Selectors were fitted on all earlier data and frozen (file hash
+\texttt{99d6f0c6}). They were then scored on 100 new prompts $\times$ 8 seeds on the RTX 3090,
+with costs timed on that machine (full image 8.7\,s; partial run to iteration 4, 1.1\,s; to
+iteration 7, 1.9\,s; preview decode 0.5\,s).
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+\toprule
+AUROC on unseen prompts & Present & Colour & Count & Spatial \\
+\midrule
+Fitted attention model, iteration 4 & 0.67 & 0.66 & 0.51 & 0.53 \\
+Fitted attention model, iteration 7 & 0.71 & 0.67 & 0.52 & 0.60 \\
+Raw attention agreement, iteration 4 &  &  &  & \textbf{0.79} \\
+Raw attention agreement, iteration 7 &  &  &  & \textbf{0.82} \\
+Decoded preview, iteration 4 & 0.72 & 0.68 & 0.56 & 0.54 \\
+Decoded preview, iteration 7 & \textbf{0.85} & \textbf{0.84} & \textbf{0.66} & 0.69 \\
+\bottomrule
+\end{tabularx}
+
+\finding{Three results from entry 1 replicate. The iteration-7 preview is the best early predictor
+for presence, colour and count. For layout, the raw attention feature at iteration 4 beats the
+iteration-7 preview by 0.11 (interval 0.02 to 0.18). One result does not replicate: the
+\emph{fitted} spatial attention model fell to 0.53 to 0.60 on new prompts, so it had learned
+something specific to its training prompts.}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+\toprule
+Policy (start 8 seeds unless noted) & Score & Cost in generations & Against best-of-$k$ at similar cost \\
+\midrule
+One random seed & 0.71 & 1.0 & \\
+Finish 2, keep best & 0.81 & 2.1 & \\
+Finish 3, keep best & 0.85 & 3.1 & \\
+Screen by attention, iteration 4 & 0.75 & 1.9 & $-0.06$ ($-0.12$, $-0.02$) vs best of 2 \\
+Screen by attention, iteration 7 & 0.76 & 2.6 & $-0.05$ ($-0.11$, $-0.01$) vs best of 2 \\
+Screen by preview, iteration 7 & 0.78 & 3.3 & $-0.08$ ($-0.12$, $-0.04$) vs best of 3 \\
+Finish all 8, keep best & 0.94 & 8.2 & \\
+\bottomrule
+\end{tabularx}
+
+\finding{No frozen screening policy beats finishing more seeds at similar cost. Preview screening
+at iteration 7 does beat a single random seed ($+0.07$, interval $+0.04$ to $+0.10$), so the
+predictors carry real information; it is just cheaper to spend the compute on whole images.}
+
+\textbf{What this settles for the image track.} The general ``read the internals and screen
+early'' optimizer is not worth building for this model. The narrow piece that survives is the
+layout check: one unfitted attention feature, available from the first iterations, that the
+preview cannot match until much later. The screening policies above did not use it on its own,
+so whether it beats best-of-$k$ for layout prompts specifically is untested.
+
+\entry{4}{New direction: two models improving and restoring each other}
+
+\textbf{Why the change.} On 12 November the project was redirected toward mutual improvement:
+two models that teach each other, and then get better at teaching. The image-track harness
+(content-addressed store, held-out splits, paired intervals) carries over; the models and tasks
+are new. The plan, controls and stopping rules are in \texttt{PLAN.md}, Part~III.
+
+\subsection*{Design}
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Models & Qwen2.5-1.5B-Instruct and SmolLM2-1.7B-Instruct, both local \\
+Tasks & Ten families of machine-checkable problems (arithmetic, modular arithmetic, sorting,
+        counting, string reversal, linear equations, binary conversion, word problems) at three
+        difficulty levels. 600 problems each for development, test and a final set that stays
+        untouched \\
+Teaching & Each model attempts 4,500 fresh problems. Only worked solutions whose final answer
+           checks out are kept. The partner is fine-tuned on 1,200 of them with a small adapter
+           (LoRA); base weights are never modified \\
+Controls & Same training budget in every arm: the model's \emph{own} verified work; the same
+           problems with only the right answer and no working; the partner's work
+           \emph{without} checking \\
+Level 2 & Does a model that has been taught become a better teacher? The taught teacher and the
+          original teacher each teach the same untouched student, three seeds each \\
+Restoration & Damage one model with weight noise until its accuracy halves, then restore it from
+              the partner's verified work, from its own pre-damage work, or from answers only.
+              Two measures: accuracy recovered, and how often the restored model gives the
+              \emph{same answer} as the original (so a model that recovers by becoming a copy of
+              its teacher is visible) \\
+\bottomrule
+\end{tabularx}
+
+\subsection*{Incident: memory exhaustion}
+
+The first full run grew to 115\,GB of committed memory and nearly froze the machine. The cause
+was not a leak in the usual sense. Qwen's 152,000-token vocabulary makes the training loss
+tensors very large (about 1.4\,GB per 8 sequences), so a batch of 16 needed 25 to 30\,GB on a
+24\,GB card, and on Windows the NVIDIA driver silently lends system RAM instead of raising an
+out-of-memory error. Three changes fixed it: every GPU job now runs in its own process, each
+process is capped at 18\,GB of VRAM so overflow is an error, and training uses a batch of 4 with
+gradient accumulation. Peak training memory is now 10.4\,GB. Results from the first run were
+discarded.
+
+\subsection*{Interim results (run in progress)}
+
+The corrected run started from scratch at about 19:30 on 12 November. At the time of writing it
+has finished the baselines and the first half of the first exchange.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+ & Qwen2.5-1.5B & SmolLM2-1.7B \\
+\midrule
+Baseline test accuracy & 0.650 & 0.505 \\
+Fresh problems solved and verified (of 4,500) & 2,826 & 2,242 \\
+\bottomrule
+\end{tabularx}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lm_r1.png}
+\caption{First exchange, test accuracy. Dots are individual training seeds. Arms marked
+``pending'' had not been evaluated when this was written.}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{The stronger model gained from the weaker one.} Qwen trained on SmolLM2's verified
+      solutions scores 0.687, 0.680 and 0.685 across three seeds, against 0.650 before.
+\item \textbf{Its own verified work helped less}: 0.662 (one seed).
+\item \textbf{Checking is what makes the channel work.} The same partner's solutions
+      \emph{without} checking dropped Qwen to 0.515.
+\item \textbf{The working matters, not just the answer.} The same problems with only the correct
+      answer dropped Qwen to 0.552.
+\end{itemize}
+
+\textbf{What may not be concluded yet.} These are raw accuracies read from the run log. The
+paired intervals are computed at the end of the run, the control arms have one seed each, and a
+3-point gain on 600 problems is within the range where that matters. The answers-only drop has a
+likely mundane cause (the model learns to skip its working), which is a statement about the
+training format, not about teaching. The reverse direction, the level-2 test and the restoration
+experiment have not run.
+
+\entry{5}{Open items}
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Two-model run} (this machine): finish the first exchange, the level-2 test and the
+      restoration experiment; then report with intervals.
+\item \textbf{Ablation re-seed} (second machine): about 7,100 images, due around midnight on
+      12 November. Then pool the damage estimates and revise the ablation section of entry 1.
+\item \textbf{Human labels.} The 200-image sheet is still unlabelled. Every image-track number
+      in this log depends on an evaluator that has not been checked against a person.
+\item \textbf{Layout check as a product.} Test the raw attention feature as a screening rule on
+      layout prompts alone, against best-of-$k$.
+\item \textbf{Queued for the two-model track}, in order: learning problems neither model can
+      solve at the start; a mission-prompt against neutral-prompt control; a specialist team
+      against one generalist; a first failure-scenario exercise in a power-grid simulator.
+\item \textbf{Integrity check.} A way to confirm a restored model is the model it claims to be:
+      weight hash, behavioural fingerprint (already used in the restoration experiment), and a
+      hardware-level attestation, which is not started.
+\end{enumerate}
+
+\textbf{Scope.} Failure-scenario and grid work is done in simulation only. Nothing in this
+project connects a model to real infrastructure or real machinery.
+
+\section*{Method notes}
+
+\textbf{Scores.} A requirement passes or fails per image. Presence, count and position come from an
+open-vocabulary detector (OWLv2) with fixed thresholds; colour and yes/no checks from a
+vision-language model (Qwen2.5-VL-7B), read as the probability of ``yes''. A known weakness is
+over-counting when the detector draws two boxes on one object.
+\textbf{Prediction.} Logistic regression, five folds split by task; embedding reduction fitted on
+the training fold; intervals are bootstrap resamples of whole tasks and are pointwise.
+\textbf{Iterations.} Capture indices 0, 3 and 6 are iterations 1, 4 and 7 of 30.
+\textbf{Ablation.} A block's output is replaced by its per-position average over all 120 prompts
+(test prompts included, which exposes their text but no outcomes). Significance uses exact task
+sign-flips with Holm correction across the 88 blocks.
+\textbf{Language-model track.} Greedy decoding, up to 300 new tokens; an answer is read from the
+last ``Answer:'' line. Adapters are rank 16 on all attention and MLP projections, three epochs.
+Development data selects, test data reports.
+\textbf{Reproduce.} \texttt{reports/research-log/make\_figures.py} rebuilds the entry~1 figures and
+numbers from the database; \texttt{make\_log\_figures.py} rebuilds the later ones from the result
+files. The independent analysis is in \texttt{blind\_analysis/}.
+
+\end{document}

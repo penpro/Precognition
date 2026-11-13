@@ -36,6 +36,25 @@ All commands from the repo root with `../.venv/Scripts/python.exe -m precog <cmd
 
 Tests (CPU only, mock adapter): `../.venv/Scripts/python.exe -m pytest -q tests`
 
+## Two-model track (`precog/lm/`, PLAN.md Part III)
+Two small LMs teach and restore each other on machine-checkable problems. Data in `../data/lm/` (resumable).
+- `python -m precog.lm.round r0|r1|r2|summary [--quick]` — baselines, first exchange, level-2 test.
+- `python -m precog.lm.restore [--quick]` — damage one model, restore from partner / own memory / answers only.
+- Every GPU job runs in its own subprocess (`worker.py`); the orchestrator must never import torch.
+- Research log (LaTeX, living document): `reports/research-log/research_log.tex`; rebuild figures with
+  `make_figures.py` (entry 1) and `make_log_figures.py` (later entries), then pdflatex twice.
+
+## DARKTOWER (second GPU box, RTX 3090)
+Same conventions as MO57 (`D:\UEProjects\MO57\CLAUDE.md` § The second PC). For this project:
+- Worker lives at `D:\Precognition` on DARKTOWER with the same layout as here (code, `.venv`, `data`, `models`, `jobs`,
+  `results`). Models were copied over the LAN by `tools/darktower/setup.sh`; it runs with `HF_HUB_OFFLINE=1`.
+- `tools/darktower/dispatch.sh submit <name> <job.cmd>` syncs the working tree and starts the job as a scheduled
+  task; `status <name>` tails the log; `fetch <remote> <local>` copies results back. Job files: `tools/darktower/jobs/`.
+- **One experiment, one machine.** The 3090 passes the self-check but its images are not pixel-identical to the
+  4090's (8.7 s/image vs 4.6). DARKTOWER keeps its own `precog.db`; never merge generations from both machines
+  into one paired comparison. Effect estimates that are paired within a machine can be pooled afterwards.
+- `ssh darktower "nvidia-smi"` first: ComfyUI there holds ~4.5 GB, so the 16 GB judge is a tight fit.
+
 ## Earned rules
 - SDXL cross-attention gives ~0 mass to the BOS token (verified against the real attention output);
   that is correct for this model, not a capture bug.
@@ -45,5 +64,8 @@ Tests (CPU only, mock adapter): `../.venv/Scripts/python.exe -m pytest -q tests`
   into real newlines and break string literals. Use the Write/Edit tools for code.
 - VLM inputs must be resized by longest side (`evaluate._fit`). Resizing by width blew a tall crop up to
   768x3840, filled VRAM and stalled evaluation.
+- On Windows the NVIDIA driver lends system RAM when VRAM fills, so there is no out-of-memory error, just a
+  frozen PC (115 GB commit on 2026-11-12). Cap each process (`set_per_process_memory_fraction`), run one GPU
+  job per process, and keep LM training batches small: a 152k vocabulary makes loss tensors ~1.4 GB per 8 rows.
 - SDXL conditions on each encoder's *penultimate* hidden state, so ablating CLIP-L's last layer is a
   built-in no-op control in X1.

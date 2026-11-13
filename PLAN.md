@@ -274,3 +274,62 @@ and no test requires both the SDXL and LM models loaded together.
 5. **Agent model for W3 / Stage 3.** The cited results used a frontier model with a code kernel. A local
    model will likely under-perform as the agent; a frontier model is a paid API and needs your approval.
    Not needed until a gate passes.
+
+---
+
+# Part III — Two-model mutual improvement (added 2026-11-12, at Wes's direction)
+
+Direction change: steer the project toward recursive improvement, pictured as two models that improve
+each other and then get better at improving each other. Part II cut "recursive improvement" because
+the NMF spec's version (an agent editing weights by reasoning) had no measurable design at this scale.
+This part restores it in a form that can be measured on one GPU.
+
+## 13. The design
+
+| Choice | Decision | Why |
+|---|---|---|
+| Who | Two different small open models: Qwen2.5-1.5B-Instruct and SmolLM2-1.7B-Instruct | Different families, so each has something to teach; both train on a 4090 in minutes |
+| Channel | **Training data only.** The teacher solves fresh problems with worked reasoning; a code checker keeps solutions whose answer is right; the student is LoRA-trained on them | It is the one "models talking to improve each other" mechanism with solid precedent, and every step is checkable. No weight edits by reasoning, no code execution |
+| Tasks | 10 families x 3 difficulty levels with code-computed answers (arithmetic, modular, sorting, string ops, linear equations, base conversion, word problems) | Evaluation needs no judge model, so the evaluator-validity problem of Track I does not arise |
+| Budget | Same number of training examples and the same LoRA steps for every condition | Otherwise "improvement" is just more compute |
+| Splits | dev (selection), test (reporting), final (untouched until the study ends); training pools share no question with any of them | Guards against selecting on noise and against leakage |
+
+## 14. What "better at improving each other" means here
+
+- **Level 1 — improvement.** Student test accuracy after training on the partner's verified solutions,
+  minus its base accuracy.
+- **Level 2 — better improver.** Take a model's improved version T1 and its original T0. Both teach the
+  same base student from the same fresh problem pool at the same budget. The level-2 number is
+  (student taught by T1) minus (student taught by T0). Positive means improving the model made it a
+  better teacher. This is the quantity the whole direction rests on.
+- **Level 3 — compounding.** Repeat: does the level-2 gain persist, grow or vanish over rounds?
+
+## 15. Controls (each one rules out a cheap explanation)
+
+| Control | Rules out |
+|---|---|
+| Same problems with only the ground-truth answer, no teacher reasoning | "Any verified data helps; the teacher's reasoning adds nothing" |
+| Self-training on the student's own verified solutions | "A partner is unnecessary" |
+| Partner solutions without the checker | "Verification is unnecessary" |
+| Three training seeds per level-2 arm | Selection on training noise |
+| Teacher chosen on dev, effect reported on test | Selection on evaluation noise |
+
+## 16. Stages and gates
+
+| Stage | Work | Gate |
+|---|---|---|
+| R0 | Base accuracy of both models; each attempts problem pool 1 | Eval is deterministic; base accuracy leaves headroom (not near 0 or 1) |
+| R1 | First exchange with all four conditions, both directions | Partner-taught student beats its base on test with the interval excluding zero. If the answer-only control does as well, the teacher's role is nil and the design needs a harder channel |
+| R2 | Level-2 test, three seeds per arm | T1-taught minus T0-taught, interval excluding zero |
+| R3+ | Alternate rounds, track level-2 gain per round | Stop when it is indistinguishable from zero two rounds running |
+
+My rough odds before data (judgment): level 1 positive ~85%; partner reasoning beats answer-only ~50%;
+level 2 positive and distinguishable from noise ~30%; level 2 still positive by round 4 ~10%.
+The likely shape is a quick gain that saturates as both models converge on the same verified data.
+
+## 17. What this does not test
+
+It is not self-modification: no model changes its own weights or the training code, and a fixed
+script outside both models runs every round. A positive level-2 result would show that teaching
+skill can be raised through an exchange, on synthetic verifiable tasks, with models of ~1.5B
+parameters. It would not show open-ended capability growth. Code lives in `precog/lm/`.

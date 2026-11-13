@@ -1,0 +1,79 @@
+{
+ "arms": [
+  "A",
+  "B"
+ ],
+ "n_rows": 4480,
+ "evaluator": "v2 det:google/owlv2-base-patch16-ensemble@0.3+vlm:Qwen/Qwen2.5-VL-7B-Instruct",
+ "models": {
+  "presence_attn3": {
+   "n": 2768,
+   "tasks": 97,
+   "steps": [
+    0,
+    3
+   ]
+  },
+  "presence_attn6": {
+   "n": 2768,
+   "tasks": 97,
+   "steps": [
+    0,
+    3,
+    6
+   ]
+  },
+  "count_attn3": {
+   "n": 384,
+   "tasks": 23,
+   "steps": [
+    0,
+    3
+   ]
+  },
+  "count_attn6": {
+   "n": 384,
+   "tasks": 23,
+   "steps": [
+    0,
+    3,
+    6
+   ]
+  },
+  "color_attn3": {
+   "n": 1008,
+   "tasks": 38,
+   "steps": [
+    0,
+    3
+   ]
+  },
+  "color_attn6": {
+   "n": 1008,
+   "tasks": 38,
+   "steps": [
+    0,
+    3,
+    6
+   ]
+  },
+  "spatial_attn3": {
+   "n": 320,
+   "tasks": 20,
+   "steps": [
+    0,
+    3
+   ]
+  },
+  "spatial_attn6": {
+   "n": 320,
+   "tasks": 20,
+   "steps": [
+    0,
+    3,
+    6
+   ]
+  }
+ },
+ "sha256": "99d6f0c61003a96c5f0dc9ce39290c8a7c7f06030ee9451fbc3e39024003e059"
+}

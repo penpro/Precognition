@@ -32,7 +32,7 @@ def gallery(store: Store, out: Path, arm: str | None = None, evaluator: str | No
     gens = store.q("SELECT * FROM generations WHERE task_id IS NOT NULL AND (? IS NULL OR arm=?) ORDER BY task_id, id",
                    (arm, arm))
     if evaluator is None:
-        row = store.q("SELECT evaluator FROM evaluations ORDER BY id DESC LIMIT 1")
+        row = store.q("SELECT evaluator FROM evaluations WHERE evaluator != 'mock' ORDER BY id DESC LIMIT 1")
         evaluator = row[0]["evaluator"] if row else None
     verdicts = {}
     for e in store.q("SELECT * FROM evaluations WHERE evaluator IS ?", (evaluator,)):
@@ -147,7 +147,7 @@ def agreement(store: Store, evaluator: str | None = None) -> dict:
     """Evaluator vs human, per requirement kind. This is the Gate 0 number."""
     tasks = {t.id: t for t in load()}
     if evaluator is None:
-        row = store.q("SELECT evaluator FROM evaluations ORDER BY id DESC LIMIT 1")
+        row = store.q("SELECT evaluator FROM evaluations WHERE evaluator != 'mock' ORDER BY id DESC LIMIT 1")
         evaluator = row[0]["evaluator"] if row else None
     ev = {(e["image_sha"], e["task_id"], e["req_id"]): e["passed"]
           for e in store.q("SELECT * FROM evaluations WHERE evaluator IS ?", (evaluator,))}
