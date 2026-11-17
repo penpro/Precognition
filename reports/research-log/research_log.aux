@@ -1,0 +1,27 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}What was run}{3}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Finding 1: one-shot rewriting does not help; more seeds do}{4}{section.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Left: fraction of checklist requirements met, raw prompt against one-shot LLM rewrite, 120 tasks $\times $ 8 seeds. Right: the paired difference per category with a 95\% bootstrap interval over tasks. These intervals are not corrected for looking at seven categories.}}{4}{figure.caption.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Finding 2: an early preview beats the internals, except for layout}{5}{section.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Prediction quality on held-out tasks. 0.5 is a coin flip, 1.0 is perfect. Blue uses model internals; orange decodes the half-formed image and runs the ordinary evaluator on it; green uses both.}}{5}{figure.caption.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Early previews against final images, with the evaluator's verdict on each. Rows 1 and 2: the outcome is visible early. Row 3: the preview is scored slightly \emph  {better} than the final image. Row 4: a detailed scene that the preview cannot resolve at all. In arm A, 44\% of images that finally pass every check fail at the iteration-7 preview, so an early failure is often recoverable.}}{6}{figure.caption.5}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:prev}{{3}{6}{Early previews against final images, with the evaluator's verdict on each. Rows 1 and 2: the outcome is visible early. Row 3: the preview is scored slightly \emph {better} than the final image. Row 4: a detailed scene that the preview cannot resolve at all. In arm A, 44\% of images that finally pass every check fail at the iteration-7 preview, so an early failure is often recoverable}{figure.caption.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Cross-attention for the two object words in a spatial prompt. By iteration 7 the cake and the umbrella each have a clear location, and it is the wrong arrangement: the cake ends up below the umbrella, not to its right.}}{7}{figure.caption.6}\protected@file@percent }
+\newlabel{fig:attn}{{4}{7}{Cross-attention for the two object words in a spatial prompt. By iteration 7 the cake and the umbrella each have a clear location, and it is the wrong arrangement: the cake ends up below the umbrella, not to its right}{figure.caption.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Finding 3: no screening policy beats finishing more seeds}{7}{section.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Quality against compute, all 238 cells. Blue: finish $k$ seeds and keep the best-scoring one. Orange and green: start 8 seeds, score each early (by decoded preview, or by attention with no decode), finish only the most promising.}}{7}{figure.caption.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Finding 4: switching off parts of the text encoder}{8}{section.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces How much the final image changes when one text-encoder block is replaced by its average output. The last layer of CLIP-L changes nothing, as it must: SDXL never reads that layer. That zero is a built-in check that the method works.}}{8}{figure.caption.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}What this means for the direction of the project}{9}{section.6}\protected@file@percent }
+\newlabel{sec:direction}{{6}{9}{What this means for the direction of the project}{section.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}What the independent review changed}{9}{section.7}\protected@file@percent }
+\newlabel{sec:review}{{7}{9}{What the independent review changed}{section.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Predicting whether the finished image will have the requested layout. Bands are 95\% bootstrap intervals over prompts. The raw feature asks only whether the attention for object A sits on the requested side of the attention for object B.}}{11}{figure.caption.11}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces First exchange, test accuracy. Dots are individual training seeds. The control arms had one seed when this entry was written; the figure now shows all three (entry 6).}}{14}{figure.caption.16}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Test accuracy by round. Baselines on this machine are 0.652 and 0.497.}}{19}{figure.caption.22}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Ten generations. Diversity is how often two members differ on whether they solve an exam problem.}}{20}{figure.caption.23}\protected@file@percent }
+\gdef \@abspage@last{22}

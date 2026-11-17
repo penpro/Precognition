@@ -26,7 +26,7 @@
 
 \title{\vspace{-10mm}\textbf{Precognition: Research Log}}
 \author{}
-\date{Last updated 13 November 2026, 03:00\quad$\cdot$\quad image evaluator not yet validated
+\date{Last updated 13 November 2026, 13:50\quad$\cdot$\quad image evaluator not yet validated
 against human labels}
 
 \begin{document}
@@ -52,12 +52,20 @@ Do internals predict spatial layout? & Yes, from the first iteration, while the 
 Does early screening beat finishing more seeds? & No, in every test so far. & 1, 3 \\
 Which text-encoder blocks matter? & One of 88: the first attention layer of the large encoder. Replicated on a second machine with four new seeds. & 1, 5 \\
 Can one small language model teach another? & Yes, in both directions ($+3$ and $+7$ points),
-  but not clearly better than a model training on its own checked work. & 4 \\
-Does a taught model teach better? & Mixed: yes in one direction ($+5$), worse in the other
-  ($-2$). & 4 \\
-Can one model restore a damaged partner? & Capability, yes: 88\% to 104\% of the lost accuracy.
-  Identity, mostly no: the restored model answers like its old self only somewhat more than a
-  different model does. & 4 \\
+  but a random sample of the partner's checked work is no better than the model's own. & 4, 6 \\
+Does a partner add anything over practising alone? & Yes, when it supplies solutions to the
+  problems the student failed: $+3$ and $+5$ points after three rounds. One seed. & 7 \\
+Does improvement compound over rounds? & Weakly. Most of the gain comes in the first two
+  rounds. & 7 \\
+Does a competing population of five improve? & Individuals, yes ($+9$ points on average). The
+  group as a whole, barely ($+2$, not significant): it became five near-copies of the stronger
+  model within three generations. One run. & 8 \\
+Does a taught model teach better? & In one direction ($+6$), though over half of that comes from
+  the teacher practising at all. In the other the taught teacher hands the student back its own
+  work and is worse than a self-trained one ($-3$). & 4, 6 \\
+Can one model restore a damaged partner? & Capability, yes: 88\% to 107\% of the lost accuracy
+  across three damage seeds. Identity: about as much as the fine-tuning allows, which is not
+  much. & 4, 6 \\
 \bottomrule
 \end{tabularx}
 
@@ -71,7 +79,10 @@ Can one model restore a damaged partner? & Capability, yes: 88\% to 104\% of the
 3 & 12 Nov & Prospective test: frozen selectors on 100 unseen prompts \\
 4 & 12--13 Nov & New direction: two-model mutual improvement and restoration, first full run \\
 5 & 13 Nov & Ablation re-seed: four new seeds for all 88 blocks \\
-6 & 13 Nov & Open items \\
+6 & 13 Nov & Two-model track: three seeds on every arm, stricter identity measures \\
+7 & 13 Nov & Three-round loop: practising alone against a partner filling gaps \\
+8 & 13 Nov & Population of five: weakest dies, top two breed, against random replacement \\
+9 & 13 Nov & Open items \\
 \bottomrule
 \end{tabularx}
 
@@ -503,8 +514,8 @@ Fresh problems solved and verified (of 4,500) & 2,826 & 2,242 \\
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{lm_r1.png}
-\caption{First exchange, test accuracy. Dots are individual training seeds; the control arms
-have one seed each.}
+\caption{First exchange, test accuracy. Dots are individual training seeds. The control arms
+had one seed when this entry was written; the figure now shows all three (entry 6).}
 \end{figure}
 
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
@@ -634,12 +645,222 @@ graded, task-specific map: it is one critical block and 87 that can each be remo
 measurable cost. That leaves little for a weights-track proxy to predict, so the
 recommendation is to stop the weights track on the SDXL text encoders here.
 
-\entry{6}{Open items}
+\entry{6}{Two-model track: more seeds and stricter measures}
+
+\textbf{Question.} Entry 4 rested on one seed for each control, one teacher seed for the
+level-2 test, one damage seed, and an identity measure that rises with accuracy. Do the
+conclusions hold with those gaps closed?
+
+\textbf{Run.} On the first machine, finished 08:29 on 13 November, both stages exiting cleanly:
+every first-exchange arm at three seeds; the level-2 test with all three taught teachers plus a
+new control, a teacher trained on its \emph{own} checked work; restoration at three damage seeds
+with two stricter identity measures and a ceiling.
+
+\subsubsection*{Level 1, all arms at three seeds}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+Student & Qwen2.5-1.5B & SmolLM2-1.7B \\
+\midrule
+Own verified work, minus baseline & $+0.012$ ($-0.010$, $+0.034$) & $+0.059$ ($+0.034$, $+0.086$) \\
+Partner minus own & $+0.022$ ($-0.002$, $+0.046$) & $+0.009$ ($-0.018$, $+0.036$) \\
+Partner verified minus partner unchecked & $+0.154$ ($+0.126$, $+0.182$) & $+0.028$ ($+0.009$, $+0.048$) \\
+Partner verified minus answers only & $+0.132$ ($+0.101$, $+0.162$) & $+0.099$ ($+0.061$, $+0.137$) \\
+\bottomrule
+\end{tabularx}
+
+\finding{Unchanged. With three seeds everywhere, training on the partner's checked work is
+still not distinguishable from training on one's own. Checking now helps in both directions,
+though it matters five times more when the teacher is the weaker model.}
+
+\subsubsection*{Level 2, three teacher seeds and a self-trained teacher}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+ & Student SmolLM2 & Student Qwen \\
+ & (teacher Qwen) & (teacher SmolLM2) \\
+\midrule
+Taught teacher minus untaught teacher & $+0.058$ ($+0.034$, $+0.084$) & $-0.021$ ($-0.043$, $+0.001$) \\
+Self-trained teacher minus untaught teacher & $+0.033$ ($+0.013$, $+0.054$) & $+0.003$ ($-0.014$, $+0.021$) \\
+Taught teacher minus self-trained teacher & $+0.019$ ($-0.008$, $+0.046$) & $-0.027$ ($-0.050$, $-0.004$) \\
+\bottomrule
+\end{tabularx}
+
+\finding{The compounding direction holds across teacher seeds ($+6$ points), but more than half
+of it comes from the teacher having practised at all: a Qwen that trained only on its own work
+is already a better teacher by 3 points, and the part owed to the exchange itself is not
+distinguishable from zero.}
+
+\finding{The other direction is an echo. A SmolLM2 that learned from Qwen is a \emph{worse}
+teacher for Qwen than a SmolLM2 that learned from itself, by 3 points. This is what the reading
+in entry 4 predicted: a model gains little from being handed back a copy of its own work. The
+earlier ``taught is worse than untaught'' result itself weakened to borderline.}
+
+\subsubsection*{Restoration, three damage seeds}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Qwen2.5-1.5B} & \multicolumn{2}{c}{SmolLM2-1.7B} \\
+ & Accuracy & Lost accuracy & Accuracy & Lost accuracy \\
+ & & recovered & & recovered \\
+\midrule
+Original & 0.657 & & 0.512 & \\
+Damaged (mean of three) & 0.377 & & 0.277 & \\
+Restored from partner's verified work & 0.624 & 88\% & 0.529 & 107\% \\
+Restored from its own earlier work & 0.591 & 76\% & 0.531 & 108\% \\
+Restored from answers only & 0.500 & 43\% & 0.434 & 67\% \\
+\bottomrule
+\end{tabularx}
+
+\finding{The capability result replicates across damage seeds. Qwen restored from its partner
+stays 2 to 4 points below its original (two of three intervals exclude zero); SmolLM2 comes
+back to its original or slightly above in all three.}
+
+The stricter identity measure looks only at problems the original got \emph{wrong} and asks how
+often another version gives the same wrong answer. It cannot be inflated by both versions simply
+being right. The ceiling is an undamaged copy of the original given the same fine-tuning.
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+Same wrong answer as the original & Qwen2.5-1.5B & SmolLM2-1.7B \\
+\midrule
+The damaged model & 4\% to 8\% & 4\% to 8\% \\
+A different model (the intact partner) & 7\% & 5\% \\
+Restored from answers only & 11\% & 7\% \\
+Restored from partner's verified work & 14\% & 11\% \\
+\quad \emph{ceiling: undamaged, same fine-tuning} & \emph{17\%} & \emph{13\%} \\
+Restored from its own earlier work & 22\% & 13\% \\
+\quad \emph{ceiling: undamaged, same fine-tuning} & \emph{31\%} & \emph{34\%} \\
+\bottomrule
+\end{tabularx}
+
+\finding{The identity picture is sharper than in entry 4. Restoration from the partner brings a
+model nearly as close to its old self as that fine-tuning can bring \emph{any} copy of it (14\%
+against a ceiling of 17\%; 11\% against 13\%). The limit is the fine-tuning, which itself moves
+an undamaged model most of the way to ``a different model''. Restoring from the model's own
+record preserves more of it than restoring from a partner, and for Qwen costs 3 points of
+accuracy. Chance-corrected agreement (kappa) orders the methods the same way.}
+
+\textbf{Limits.} The identity measures have no intervals yet and rest on 200 to 290 problems per
+model. Still one damage type, one training seed per restoration, two models.
+
+\entry{7}{Does improvement compound over rounds?}
+
+\textbf{Question.} Entry 4 was a single exchange. Over several rounds, does accuracy keep
+rising, and does having a partner add anything to a model practising alone?
+
+\textbf{Run.} On the second machine, 04:04 to 07:25 on 13 November, three rounds. In each round
+the current version of each model attempts a fresh pool of 4,500 problems and a new version is
+trained from the base weights on 1,200 checked solutions. Two arms with the same budget.
+\emph{Alone}: the model's own checked solutions. \emph{Gap filling}: first the partner's checked
+solutions to problems the model itself failed, then its own. Both arms sample evenly across the
+30 task cells. One training seed per version.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lm_loop.png}
+\caption{Test accuracy by round. Baselines on this machine are 0.652 and 0.497.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+\toprule
+Gap filling minus alone & Round 1 & Round 2 & Round 3 \\
+\midrule
+Qwen2.5-1.5B & $+0.017$ ($-0.003$, $+0.037$) & $+0.038$ ($+0.017$, $+0.062$) & $+0.028$ ($+0.005$, $+0.052$) \\
+SmolLM2-1.7B & $+0.065$ ($+0.035$, $+0.095$) & $+0.038$ ($+0.007$, $+0.070$) & $+0.053$ ($+0.022$, $+0.085$) \\
+Either model solves it & $+0.002$ ($-0.020$, $+0.023$) & $+0.027$ ($+0.005$, $+0.048$) & $+0.020$ ($-0.002$, $+0.042$) \\
+\bottomrule
+\end{tabularx}
+
+\finding{A partner that fills gaps beats practising alone, for both models, in rounds 2 and 3.
+After three rounds Qwen is at 0.717 against 0.688 alone, and SmolLM2 at 0.650 against 0.597.
+This is the first result in the track where the second model adds something a model cannot get
+from its own checked work. The difference from entry 4 is what is exchanged: there the partner's
+work was a random sample; here it is aimed at what the student cannot do.}
+
+\finding{Compounding is weak. Most of the gain arrives in the first one or two rounds. No
+round-3 step is distinguishable from zero in either arm (largest: $+0.020$, interval $-0.002$ to
+$+0.042$). The curves are still rising, not accelerating.}
+
+On the task cells each model could barely do at the start (at most 20\% correct), gap filling
+took Qwen from 4\% to 13\% and SmolLM2 from 3\% to 20\%, against 8\% and 14\% alone. The share of
+problems that at least one of the two solves rose from 0.702 to 0.767.
+
+\textbf{Limits.} One training seed per version, so the round-by-round steps in particular need
+repeating. The gap-filling arm cannot be matched by a solo control by construction: a model has
+no checked solutions to problems it failed. Whether \emph{any} outside source of solutions to
+failed problems would do as well as a partner is not tested.
+
+\entry{8}{A population of five with selection}
+
+\textbf{Question.} Wes's proposal: more than two models, competing to reproduce. They examine
+one another, the lowest score dies, the top two produce a child for the empty slot. Does that
+improve the individuals, and does it improve the group?
+
+\textbf{Design.} Five slots: the two base models and three first children of them. Every member
+answers the same 1,500 exam problems; a problem counts for a member only if at least one
+\emph{other} member solved it, so peers decide which questions count. The lowest scorer is
+removed. The top two attempt a fresh pool, and a child is trained from one parent's base weights
+(chosen at random) on 600 checked solutions: first the other parent's solutions to problems its
+own-body parent failed, then that parent's own. No weights are inherited, only checked work. Ten
+generations. \emph{Control:} the same procedure with the death and both parents drawn at random.
+The exam is a separate pool; the test problems are never used for a decision.
+
+\textbf{Run.} On the first machine, 08:29 to about 13:35 on 13 November, after a passing smoke
+test. One run of each arm.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lm_pop.png}
+\caption{Ten generations. Diversity is how often two members differ on whether they solve an
+exam problem.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccc@{}}
+\toprule
+ & Founders & Selection, gen.\ 10 & Random, gen.\ 10 \\
+\midrule
+Average member, test accuracy & 0.609 & 0.701 & 0.617 \\
+Best member & 0.670 & 0.710 & 0.623 \\
+Group (at least one member solves it) & 0.770 & 0.792 & 0.715 \\
+Diversity between members & 0.171 & 0.087 & 0.072 \\
+Members with the Qwen body / SmolLM2 body & 3 / 2 & 5 / 0 & 0 / 5 \\
+\bottomrule
+\end{tabularx}
+
+\finding{Selection raised the average member by 9 points ($+0.092$, interval $+0.070$ to
+$+0.113$) and the best member by 4 ($+0.040$, $+0.012$ to $+0.068$, against the best founder).
+Much of the rise in the average is the removal of the weaker body: every SmolLM2 member was gone
+by generation 3, and every child from then on was a Qwen.}
+
+\finding{The group as a whole barely moved. The share of problems that at least one member can
+solve went from 0.770 to 0.792 ($+0.022$, interval $-0.003$ to $+0.047$), while diversity
+halved. Five better individuals that mostly solve the same problems are not much more capable
+together than the mixed founders were.}
+
+\finding{Losing a body type is what hurts a group. The random arm happened to lose every Qwen
+member by generation 9, and its group score fell from 0.770 to 0.715 ($-0.055$, $-0.082$ to
+$-0.030$). In both arms the population became a monoculture; the difference is which one.}
+
+Two further observations. After the population became all-Qwen, children stopped improving:
+those born in generations 4 to 10 score 0.688 to 0.710 with no trend, which matches the echo
+result in entry 6 (near-copies have little to teach each other). And in the random arm,
+SmolLM2-bodied children reached 0.61 to 0.62, twelve points above the SmolLM2 base
+($+0.118$, $+0.087$ to $+0.152$): the weaker body was the one gaining most from the exchange,
+and the selection rule removed it first.
+
+\textbf{Limits.} One run per arm, so the two arms differ by a single random trajectory as well
+as by the rule; the comparison between them is confounded with which body survived. Two body
+types only. The peer exam did not protect diversity, because being solvable by a peer is a low
+bar. A selection rule that rewards solving what \emph{others cannot} is the obvious next test.
+Nothing here bears on consciousness; what is measured is group capability and diversity.
+
+\entry{9}{Open items}
 
 \begin{enumerate}[leftmargin=*]
-\item \textbf{Two-model track, next:} more seeds on the control arms and the level-2 test; a
-      stricter identity measure; then a second round of the loop to see whether the one
-      compounding direction keeps compounding.
+\item \textbf{Two-model track, next:} repeat the population with a rule that rewards members for
+      solving what the others cannot, with several runs per arm and a third body type; repeat
+      the multi-round loop with more seeds and more rounds; intervals for the identity measures.
 \item \textbf{Human labels.} The 200-image sheet is still unlabelled. Every image-track number
       in this log depends on an evaluator that has not been checked against a person.
 \item \textbf{Layout check as a product.} Test the raw attention feature as a screening rule on

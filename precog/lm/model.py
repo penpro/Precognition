@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 import torch
-VRAM_FRACTION = 0.75  # hard cap per process (18 GB of 24); see release()
+VRAM_FRACTION = 0.55  # hard cap per process (13.5 GB of 24; training peaks at 10.6); see release()
 
 from . import MODELS  # noqa: E402
 SYSTEM = "Solve the problem. Show brief working, then end with a final line of the form 'Answer: <answer>'."

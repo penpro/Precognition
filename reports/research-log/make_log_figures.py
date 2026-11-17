@@ -82,6 +82,50 @@ def lm():
     print(json.dumps(out))
 
 
+def loop():
+    """Multi-round loop (run on the second machine): test accuracy by round, both arms."""
+    s = json.loads((WORK / "results" / "lm_loop_summary.json").read_text(encoding="utf-8"))
+    names = {"qwen": "Qwen2.5-1.5B", "smol": "SmolLM2-1.7B", "either_model": "Either model solves it"}
+    fig, axes = plt.subplots(1, 3, figsize=(9.6, 3.0))
+    for ax, m in zip(axes, names):
+        for arm, colour, label in (("self", "#888888", "own checked work only"),
+                                   ("mutual", "#1f6fb4", "partner fills the gaps")):
+            y = s["test_acc"][f"{arm}:{m}"]
+            ax.plot(range(len(y)), y, marker="o", color=colour, label=label)
+        ax.set_xticks(range(s["rounds"] + 1))
+        ax.set_xlabel("Round (0 = untrained)")
+        ax.set_title(names[m], fontsize=10)
+        ax.grid(alpha=0.25)
+    axes[0].set_ylabel("Test accuracy (600 problems)")
+    axes[0].legend(fontsize=7, frameon=False)
+    fig.tight_layout()
+    fig.savefig(FIG / "lm_loop.png", dpi=200)
+    plt.close(fig)
+
+
+def population():
+    """Population of five: selection against random replacement, by generation."""
+    panels = (("test_mean", "Average member"), ("test_any_member", "Group (any member solves it)"),
+              ("diversity", "Diversity between members"), (None, "Members with the Qwen body"))
+    fig, axes = plt.subplots(1, 4, figsize=(11.5, 2.9))
+    for arm, colour, label in (("drift", "#888888", "random replacement"), ("select", "#1f6fb4", "weakest dies, top two breed")):
+        h = json.loads((WORK / "data" / "lm_pop" / f"pop_{arm}.json").read_text(encoding="utf-8"))
+        for ax, (key, title) in zip(axes, panels):
+            y = [g[key] if key else g["bodies"]["qwen"] for g in h]
+            ax.plot(range(len(y)), y, marker="o", ms=3, color=colour, label=label)
+            ax.set_title(title, fontsize=9)
+            ax.set_xlabel("Generation")
+            ax.grid(alpha=0.25)
+    axes[0].set_ylabel("Test accuracy")
+    axes[0].legend(fontsize=6.5, frameon=False)
+    axes[3].set_ylim(-0.3, 5.3)
+    fig.tight_layout()
+    fig.savefig(FIG / "lm_pop.png", dpi=200)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     spatial()
     lm()
+    loop()
+    population()

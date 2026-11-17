@@ -1,0 +1,113 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex.fmt)
+ restricted \write18 enabled.
+entering extended mode
+(research_log.tex
+LaTeX2e <2025-11-01>
+L3 programming layer <2025-12-24>
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/base\article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/base\size11.clo))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics\keyval.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/iftex\ifvtex.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/iftex\iftex.sty))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/geometry\geometry.cfg))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/base\fontenc.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\lmodern.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/etoolbox\etoolbox.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype-pdf
+tex.def)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/microtype\microtype.cfg
+))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphicx.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics\graphics.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics\trig.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\graphics.c
+fg)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics-def\pdftex.def
+)))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/booktabs\booktabs.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/tools\tabularx.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/tools\array.sty))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/xcolor\xcolor.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics-cfg\color.cfg)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/graphics\mathcolor.ltx)
+) (C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/enumitem\enumitem.sty
+) (C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/caption\caption3.sty))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/float\float.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hyperref.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/kvsetkeys\kvsetkeys.sty
+)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/kvdefinekeys\kvdefine
+keys.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/pdfescape\pdfescape.s
+ty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/ltxcmds\ltxcmds.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/pdftexcmds\pdftexcmds
+.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/infwarerr\infwarerr.s
+ty)))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hycolor\hycolor.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\nameref.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/refcount\refcount.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/gettitlestring\gettit
+lestring.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/kvoptions\kvoptions.sty
+)))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/stringenc\stringenc.s
+ty) (C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\pd1enc.def
+) (C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/intcalc\intcalc.sty
+) (C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\puenc.def)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/url\url.sty)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/bitset\bitset.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/bigintcalc\bigintcalc
+.sty)))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/hyperref\hpdftex.def
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/rerunfilecheck\rerunfil
+echeck.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/generic/uniquecounter\uniquec
+ounter.sty)))
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmr.fd)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/l3backend\l3backend-pdf
+tex.def) (research_log.aux)
+*geometry* driver: auto-detecting
+*geometry* detected driver: pdftex
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-cmr.cfg)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mk
+ii
+[Loading MPS to PDF converter (version 2006.09.02).]
+)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/epstopdf-pkg\epstopdf-b
+ase.sty
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/00miktex\epstopdf-sys.c
+fg)) (research_log.out) (research_log.out)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\ot1lmr.fd)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\omllmm.fd)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\omslmsy.fd)
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\omxlmex.fd) [1{C:/Us
+ers/penum/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/penum/AppD
+ata/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ec.enc}{C:/Users/penum/AppData/
+Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathsy.enc}{C:/Users/penum/AppData/
+Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-rm.enc}] [2] [3{C:/Users/penum/AppD
+ata/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathit.enc}] [4 <./fig/ab.png>]
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\ts1lmr.fd) [5{C:/Use
+rs/penum/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc} <./fig/au
+roc.png>] [6 <./fig/previews.png>] [7 <./fig/attnmaps.png> <./fig/seeds.png>]
+[8 <./fig/x1_layers.png>] [9] [10] [11 <./fig/spatial_steps.png>]
+(C:\Users\penum\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmtt.fd) [12]
+[13] [14 <./fig/lm_r1.png>] [15] [16] [17] [18] [19 <./fig/lm_loop.png>]
+[20 <./fig/lm_pop.png>] [21] [22] (research_log.aux) )<C:/Users/penum/AppData/L
+ocal/Programs/MiKTeX/fonts/type1/public/lm/lmbx10.pfb><C:/Users/penum/AppData/L
+ocal/Programs/MiKTeX/fonts/type1/public/lm/lmbx12.pfb><C:/Users/penum/AppData/L
+ocal/Programs/MiKTeX/fonts/type1/public/lm/lmcsc10.pfb><C:/Users/penum/AppData/
+Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi10.pfb><C:/Users/penum/AppData/
+Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/penum/AppData/L
+ocal/Programs/MiKTeX/fonts/type1/public/lm/lmr12.pfb><C:/Users/penum/AppData/Lo
+cal/Programs/MiKTeX/fonts/type1/public/lm/lmri10.pfb><C:/Users/penum/AppData/Lo
+cal/Programs/MiKTeX/fonts/type1/public/lm/lmsy10.pfb><C:/Users/penum/AppData/Lo
+cal/Programs/MiKTeX/fonts/type1/public/lm/lmtt10.pfb>
+Output written on research_log.pdf (22 pages, 3261178 bytes).
+Transcript written on research_log.log.
+pdflatex: major issue: So far, you have not checked for MiKTeX updates.

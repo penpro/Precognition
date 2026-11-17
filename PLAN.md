@@ -327,6 +327,19 @@ My rough odds before data (judgment): level 1 positive ~85%; partner reasoning b
 level 2 positive and distinguishable from noise ~30%; level 2 still positive by round 4 ~10%.
 The likely shape is a quick gain that saturates as both models converge on the same verified data.
 
+### Results so far and follow-ups (2026-11-13)
+
+First full run (research log, entry 4): R1 positive in both directions (+0.034, +0.069) but not clearly
+better than self-training; R2 mixed (+0.052 one way, -0.024 the other); restoration recovers capability
+(88-104%) and only part of identity. Running now:
+
+| Run | Machine | Question |
+|---|---|---|
+| `round r3` + `restore --damage-seeds 0,1,2` | 4090 | Three seeds on every control; taught teacher from other seeds; self-trained teacher as the level-2 control; restoration over three damage seeds with a same-wrong-answer identity measure and an undamaged-fine-tuned ceiling |
+| `loop --rounds 3` | DARKTOWER | Does improvement compound over rounds, and does gap-filling from the partner (learn what you failed from the one who solved it) beat self-training at equal budget? Also tracks problems solved by at least one of the pair |
+
+The loop runs entirely on DARKTOWER with its own `data/lm`; do not merge its numbers with the 4090's.
+
 ## 17. What this does not test
 
 It is not self-modification: no model changes its own weights or the training code, and a fixed
