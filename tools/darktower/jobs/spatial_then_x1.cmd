@@ -14,8 +14,9 @@ cd /d D:\Precognition\Precognition
 if not exist D:\Precognition\results mkdir D:\Precognition\results
 
 echo === %date% %time% START selfcheck
+(call)
 %PY% -u -m precog selfcheck > D:\Precognition\results\selfcheck.json 2> D:\Precognition\jobs\selfcheck.err
-if errorlevel 1 (
+if not %errorlevel%==0 (
   echo === SELFCHECK FAILED - stopping
   type D:\Precognition\results\selfcheck.json
   exit /b 1

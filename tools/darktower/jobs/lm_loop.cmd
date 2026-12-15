@@ -10,8 +10,9 @@ set PY=D:\Precognition\.venv\Scripts\python.exe
 cd /d D:\Precognition\Precognition
 
 echo === %date% %time% START quick smoke test
+(call)
 %PY% -u -W ignore -m precog.lm.loop --rounds 2 --quick > D:\Precognition\jobs\lm_loop_quick.out 2> D:\Precognition\jobs\lm_loop_quick.err
-if errorlevel 1 (
+if not %errorlevel%==0 (
   echo === SMOKE TEST FAILED - stopping
   type D:\Precognition\jobs\lm_loop_quick.err
   exit /b 1

@@ -37,20 +37,91 @@ class LM:
         self.model.eval()
 
     @torch.no_grad()
-    def generate(self, questions: list[str], max_new_tokens: int = 300, bs: int = 32) -> list[str]:
+    def generate(self, questions: list[str], max_new_tokens: int = 300, bs: int = 32, sample: dict | None = None,
+                 grammar: dict | None = None, info: list | None = None) -> list[str]:
+        """Greedy by default: the same prompt always gets the same answer. `sample` turns on the randomness lever:
+        {"temperature": t, "top_p": p, "top_k": k, "seed": s}; top_k 0 switches top-k off, so that Qwen's shipped
+        top_k of 20 does not narrow the draw. Any other shipped setting (Qwen's repetition penalty 1.1) is kept.
+        `grammar` (a spec from inspire.grammar_spec; grammar.py) asks again every model whose own answer the lever's parser
+        cannot read: everything is first drawn exactly as without `grammar`; then, for those answers only, the trigger is
+        appended and one answer line is drawn with every token held to the strategy language (_ask). `info`, if a list, then
+        receives one record per question. Without `grammar` nothing here changes."""
         prompts = [_chat(self.tok, q) for q in questions]
         order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
-        out = [""] * len(prompts)
+        out, drawn = [""] * len(prompts), [None] * len(prompts)
+        draw = {"do_sample": False}
+        if sample:
+            torch.manual_seed(int(sample.get("seed", 0)))
+            draw = {"do_sample": True, "temperature": float(sample["temperature"]), "top_p": float(sample.get("top_p", 1.0)),
+                    "top_k": int(sample.get("top_k", 0))}
         for s in range(0, len(order), bs):
             idx = order[s:s + bs]
-            enc = self.tok([prompts[i] for i in idx], return_tensors="pt", padding=True).to("cuda")
-            gen = self.model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False,
-                                      pad_token_id=self.tok.pad_token_id)
-            for i, g in zip(idx, gen):
-                out[i] = self.tok.decode(g[enc["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+            enc = self.tok([prompts[i] for i in idx], return_tensors="pt", padding=True).to(self.model.device)
+            gen = self.model.generate(**enc, max_new_tokens=max_new_tokens, **draw, pad_token_id=self.tok.pad_token_id)
+            n = enc["input_ids"].shape[1]
+            for r, (i, g) in enumerate(zip(idx, gen)):
+                out[i] = self.tok.decode(g[n:], skip_special_tokens=True).strip()
+                if grammar:                     # the prompt without its padding, and every token drawn after it
+                    drawn[i] = (enc["input_ids"][r][enc["attention_mask"][r].bool()].tolist(), g[n:].tolist())
             del enc, gen
             release()
+        if grammar:
+            rec = self._ask(grammar, out, drawn, draw, bs)
+            if info is not None:
+                info.extend(rec)
         return out
+
+    def _ask(self, spec: dict, out: list[str], drawn: list, draw: dict, bs: int) -> list[dict]:
+        """The grammar lever's second pass. It runs after every first-pass draw, so the first pass is the same as without the
+        lever, random draws included. Each asked answer replaces its entry in `out`. One record per question:
+          own: the parser's reason for the model's own answer ('ok': kept as written, not asked)
+          cut: its own output reached max_new_tokens without an end token
+          tokens: its own tokens, the end token excluded
+          asked; answer_tokens, kept_logp, squeezed: of the held line (grammar.Mask.info; 0, 0.0, False if not asked).
+        Known batch dependence beyond batching numerics (review 2026-12-05): Qwen pads with <|endoftext|>, one of its two end
+        tokens, and its repetition penalty (1.1) sees left pads, so in a padded row that end token's logit is penalised. It
+        is the same in the first pass with or without the lever, and negligible here (P < 1e-7 at the end of answer lines).
+        Memory: an asked row is at most about 1,160 tokens (prompt, 256 own, trigger, 96); SmolLM2 at 32 rows is then
+        estimated at about 11.4 GiB of the 13.2 GiB cap, at prefill."""
+        from transformers import LogitsProcessorList
+        from .grammar import Grammar, Mask, Table, ask_text, verdict
+        key = json.dumps(spec, sort_keys=True)
+        self._tables = getattr(self, "_tables", {})
+        if key not in self._tables:
+            eos = self.model.generation_config.eos_token_id
+            self._tables[key] = Table(Grammar(spec), self.tok, eos if isinstance(eos, list) else [eos])
+        table = self._tables[key]
+        rec, asks = [], []
+        for i, text in enumerate(out):
+            prompt, new = drawn[i]
+            end = next((k for k, t in enumerate(new) if t in table.eos), None)
+            mine = new if end is None else new[:end]
+            own = verdict(text, spec)
+            rec.append({"own": own, "cut": end is None, "tokens": len(mine), "asked": own != "ok", "answer_tokens": 0,
+                        "kept_logp": 0.0, "squeezed": False})
+            if own != "ok":
+                tail = ask_text(spec, self.tok.decode(mine, skip_special_tokens=True))
+                head = mine + (self.tok(tail, add_special_tokens=False)["input_ids"] if tail else [])
+                asks.append((i, prompt + head, head))
+        temp = float(draw["temperature"]) if draw.get("do_sample") else 1.0
+        asks.sort(key=lambda a: len(a[1]))
+        for s in range(0, len(asks), bs):
+            part = asks[s:s + bs]
+            enc = self.tok.pad({"input_ids": [a[1] for a in part]}, return_tensors="pt").to(self.model.device)
+            mask = Mask(table, len(part), int(spec["answer_tokens"]), temperature=temp)
+            gen = self.model.generate(**enc, max_new_tokens=int(spec["answer_tokens"]), **draw,
+                                      logits_processor=LogitsProcessorList([mask]), pad_token_id=self.tok.pad_token_id)
+            mask.close(gen)
+            n = enc["input_ids"].shape[1]
+            for r, (i, _, head) in enumerate(part):
+                out[i] = self.tok.decode(head + gen[r, n:].tolist(), skip_special_tokens=True).strip()
+                rec[i].update(answer_tokens=mask.info[r]["tokens"], kept_logp=mask.info[r]["kept_logp"],
+                              squeezed=mask.info[r]["squeezed"])
+                if verdict(out[i], spec) != "ok":
+                    raise RuntimeError(f"a held answer is not read by the parser: {out[i][-300:]!r}")
+            del enc, gen
+            release()
+        return rec
 
 
 def train_lora(tag: str, examples: list[tuple[str, str]], out_dir: Path, seed: int = 0, epochs: int = 3, damage: dict | None = None,

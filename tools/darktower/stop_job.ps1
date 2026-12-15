@@ -4,5 +4,5 @@
 param([string]$Name)
 Stop-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
 Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
-    Where-Object { $_.CommandLine -like '*-m precog *' } |
+    Where-Object { $_.CommandLine -like '*-m precog*' } |    # no space after "precog": "-m precog.lm.idea" and "-m precog.lm.worker" must match too
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; "stopped pid $($_.ProcessId)" }
